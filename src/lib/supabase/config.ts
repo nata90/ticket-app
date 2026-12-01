@@ -16,3 +16,14 @@ export function isSupabaseConfigured(): boolean {
     !anonKey.includes('your-supabase-anon-key')
   );
 }
+
+export function isServiceRoleConfigured(): boolean {
+  const { url } = getSupabaseEnv();
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? '';
+  return (
+    url.length > 0 &&
+    !url.includes('your-project-ref') &&
+    serviceKey.length > 0 &&
+    !serviceKey.includes('your-supabase-service-role-key')
+  );
+}

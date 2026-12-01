@@ -37,6 +37,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { computeResolutionSla } from '@/lib/sla';
+import { hydrateTicketAssignees } from '@/lib/supabase/hydrate-profiles';
 import { createClient, getCurrentUserProfile } from '@/lib/supabase/server';
 import {
   cn,
@@ -151,7 +152,10 @@ export default async function DashboardPage({
       .eq('requester_id', profile.id)
       .order('created_at', { ascending: false });
 
-    const myTickets = (myTicketsRaw as TicketWithRelations[] | null) ?? [];
+    const myTickets = await hydrateTicketAssignees(
+      supabase,
+      (myTicketsRaw as TicketWithRelations[] | null) ?? []
+    );
     const openCount = myTickets.filter((t) => t.status === 'open').length;
     const inProgressCount = myTickets.filter((t) => t.status === 'in_progress').length;
     const pendingCount = myTickets.filter((t) => t.status === 'pending_user').length;
@@ -276,8 +280,10 @@ export default async function DashboardPage({
                       </div>
                       <p className="font-medium text-sm truncate">{t.title}</p>
                       <p className="text-xs text-muted-foreground">
-                        Teknisi: {t.assignee?.full_name ?? 'Menunggu penugasan'} ·{' '}
-                        {formatRelativeTimeId(t.created_at)}
+                        Teknisi:{' '}
+                        {t.assignee?.full_name ??
+                          (t.assignee_id ? 'Tim IT (Ditugaskan)' : 'Menunggu penugasan')}{' '}
+                        · {formatRelativeTimeId(t.created_at)}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -817,8 +823,10 @@ export default async function DashboardPage({
                     </div>
                     <p className="font-medium text-sm truncate">{t.title}</p>
                     <p className="text-xs text-muted-foreground">
-                      Teknisi: {t.assignee?.full_name ?? 'Belum di-assign'} · Pelapor:{' '}
-                      {t.requester?.full_name ?? '-'}
+                      Teknisi:{' '}
+                      {t.assignee?.full_name ??
+                        (t.assignee_id ? 'Tim IT (Ditugaskan)' : 'Belum di-assign')}{' '}
+                      · Pelapor: {t.requester?.full_name ?? '-'}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
