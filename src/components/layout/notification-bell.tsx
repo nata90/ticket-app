@@ -11,6 +11,7 @@ import {
 } from '@/actions/notifications';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useNavigationLoading } from '@/components/layout/navigation-loading';
 import { cn, formatRelativeTimeId } from '@/lib/utils';
 import type { NotificationItem } from '@/types/database';
 
@@ -24,6 +25,7 @@ export function NotificationBell({
   initialUnreadCount,
 }: NotificationBellProps) {
   const router = useRouter();
+  const { startNavigation } = useNavigationLoading();
   const [open, setOpen] = React.useState(false);
   const [items, setItems] = React.useState<NotificationItem[]>(initialNotifications);
   const [unreadCount, setUnreadCount] = React.useState<number>(initialUnreadCount);
@@ -45,11 +47,9 @@ export function NotificationBell({
         await markNotificationReadAction(notif.id);
       });
     }
-    if (notif.ticket_id) {
-      router.push(`/tickets/${notif.ticket_id}`);
-    } else {
-      router.push('/notifications');
-    }
+    const targetHref = notif.ticket_id ? `/tickets/${notif.ticket_id}` : '/notifications';
+    startNavigation(targetHref);
+    router.push(targetHref);
   }
 
   function handleMarkAllRead() {
@@ -152,7 +152,10 @@ export function NotificationBell({
             asChild
             onClick={() => setOpen(false)}
           >
-            <Link href="/notifications">
+            <Link
+              href="/notifications"
+              onNavigate={() => startNavigation('/notifications')}
+            >
               Lihat semua notifikasi
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>

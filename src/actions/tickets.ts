@@ -169,16 +169,26 @@ export async function assignTicketAction(input: AssignTicketInput): Promise<Acti
   const nextStatus: TicketStatus =
     parsed.data.assignee_id && ticket.status === 'open' ? 'in_progress' : ticket.status;
 
-  const { error: updateErr } = await supabase
+  const { data: updatedTicket, error: updateErr } = await supabase
     .from('tickets')
     .update({
       assignee_id: parsed.data.assignee_id,
       status: nextStatus,
     })
-    .eq('id', ticket.id);
+    .eq('id', ticket.id)
+    .select('id, assignee_id')
+    .maybeSingle();
 
   if (updateErr) {
     return { success: false, error: 'Gagal memperbarui assignment: ' + updateErr.message };
+  }
+
+  if (!updatedTicket) {
+    return {
+      success: false,
+      error:
+        'Gagal memperbarui assignment tiket. Pastikan Anda memiliki izin untuk mengubah penugasan tiket ini.',
+    };
   }
 
   await supabase.from('ticket_activities').insert({
@@ -319,13 +329,22 @@ export async function updateTicketStatusAction(
     updates.sla_resolution_breached = now.getTime() > adjustedResolutionDue.getTime();
   }
 
-  const { error: updateErr } = await supabase
+  const { data: updatedTicket, error: updateErr } = await supabase
     .from('tickets')
     .update(updates)
-    .eq('id', ticket.id);
+    .eq('id', ticket.id)
+    .select('id')
+    .maybeSingle();
 
   if (updateErr) {
     return { success: false, error: 'Gagal mengubah status tiket: ' + updateErr.message };
+  }
+
+  if (!updatedTicket) {
+    return {
+      success: false,
+      error: 'Gagal mengubah status tiket. Anda tidak memiliki izin memperbarui tiket ini.',
+    };
   }
 
   await supabase.from('ticket_activities').insert({
@@ -450,13 +469,22 @@ export async function triageTicketAction(input: TriageTicketInput): Promise<Acti
     }
   }
 
-  const { error: updateErr } = await supabase
+  const { data: updatedTicket, error: updateErr } = await supabase
     .from('tickets')
     .update(updates)
-    .eq('id', ticket.id);
+    .eq('id', ticket.id)
+    .select('id')
+    .maybeSingle();
 
   if (updateErr) {
     return { success: false, error: 'Gagal menyimpan perubahan triage: ' + updateErr.message };
+  }
+
+  if (!updatedTicket) {
+    return {
+      success: false,
+      error: 'Gagal menyimpan perubahan triage. Anda tidak memiliki izin memperbarui tiket ini.',
+    };
   }
 
   if (priorityChanged) {

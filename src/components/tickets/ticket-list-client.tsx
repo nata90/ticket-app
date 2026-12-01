@@ -314,8 +314,9 @@ export function TicketListClient({
                         </p>
                         <p className="truncate text-muted-foreground">
                           Teknisi:{' '}
-                          <span className={t.assignee ? 'text-foreground' : 'italic'}>
-                            {t.assignee?.full_name ?? 'Belum di-assign'}
+                          <span className={t.assignee || t.assignee_id ? 'text-foreground' : 'italic'}>
+                            {t.assignee?.full_name ??
+                              (t.assignee_id ? 'Tim IT (Ditugaskan)' : 'Belum di-assign')}
                           </span>
                         </p>
                       </div>

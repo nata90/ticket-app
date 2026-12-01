@@ -934,7 +934,8 @@ export function TicketDetailClient({
               <div className="flex justify-between gap-2">
                 <span className="text-muted-foreground">Teknisi</span>
                 <span className="font-medium text-right">
-                  {ticket.assignee?.full_name ?? 'Belum di-assign'}
+                  {ticket.assignee?.full_name ??
+                    (ticket.assignee_id ? 'Tim IT (Ditugaskan)' : 'Belum di-assign')}
                 </span>
               </div>
               <div className="flex justify-between gap-2">

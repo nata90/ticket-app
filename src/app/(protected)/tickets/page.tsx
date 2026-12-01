@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { PlusCircle } from 'lucide-react';
 import { TicketListClient } from '@/components/tickets/ticket-list-client';
 import { Button } from '@/components/ui/button';
+import { hydrateTicketAssignees } from '@/lib/supabase/hydrate-profiles';
 import { createClient, getCurrentUserProfile } from '@/lib/supabase/server';
 import type { TicketWithRelations } from '@/types/database';
 
@@ -116,10 +117,15 @@ export default async function TicketsPage({
   const from = (page - 1) * PAGE_SIZE;
   const to = from + PAGE_SIZE - 1;
 
-  const [{ data: tickets, count }, { data: slaPolicies }] = await Promise.all([
+  const [{ data: ticketsRaw, count }, { data: slaPolicies }] = await Promise.all([
     query.order('created_at', { ascending: false }).range(from, to),
     supabase.from('sla_policies').select('priority, warning_threshold_percent'),
   ]);
+
+  const tickets = await hydrateTicketAssignees(
+    supabase,
+    (ticketsRaw as TicketWithRelations[] | null) ?? []
+  );
 
   const warningThresholds: Record<string, number> = {};
   for (const p of slaPolicies ?? []) {
@@ -145,7 +151,7 @@ export default async function TicketsPage({
 
       <TicketListClient
         profile={profile}
-        tickets={(tickets as TicketWithRelations[] | null) ?? []}
+        tickets={tickets}
         totalCount={count ?? 0}
         page={page}
         pageSize={PAGE_SIZE}

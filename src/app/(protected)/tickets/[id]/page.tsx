@@ -4,6 +4,7 @@ import {
   TicketDetailClient,
   type TechnicianOption,
 } from '@/components/tickets/ticket-detail-client';
+import { hydrateTicketDetailProfiles } from '@/lib/supabase/hydrate-profiles';
 import { createClient, getCurrentUserProfile } from '@/lib/supabase/server';
 import type {
   CannedResponse,
@@ -133,12 +134,19 @@ export default async function TicketDetailPage({
     }));
   }
 
+  const hydratedDetail = await hydrateTicketDetailProfiles(
+    supabase,
+    ticket as TicketWithRelations,
+    (comments as TicketComment[] | null) ?? [],
+    (activities as TicketActivity[] | null) ?? []
+  );
+
   return (
     <TicketDetailClient
       profile={profile}
-      ticket={ticket as TicketWithRelations}
-      comments={(comments as TicketComment[] | null) ?? []}
-      activities={(activities as TicketActivity[] | null) ?? []}
+      ticket={hydratedDetail.ticket}
+      comments={hydratedDetail.comments}
+      activities={hydratedDetail.activities}
       cannedResponses={cannedResponses}
       technicians={technicians}
       subcategories={subcategories}
