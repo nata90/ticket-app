@@ -30,6 +30,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { NotificationBell } from '@/components/layout/notification-bell';
+import {
+  NavigationLoadingProvider,
+  NavLinkLoadingIndicator,
+  TopNavigationProgressBar,
+  useNavigationLoading,
+} from '@/components/layout/navigation-loading';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 import {
   cn,
@@ -113,7 +119,15 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
-export function AppShell({
+export function AppShell(props: AppShellProps) {
+  return (
+    <NavigationLoadingProvider>
+      <AppShellContent {...props} />
+    </NavigationLoadingProvider>
+  );
+}
+
+function AppShellContent({
   profile,
   notifications,
   unreadCount,
@@ -121,6 +135,8 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const { pendingHref, isPageLoading, isNavigating, startNavigation } =
+    useNavigationLoading();
 
   React.useEffect(() => {
     setMobileOpen(false);
@@ -138,6 +154,15 @@ export function AppShell({
     return pathname === href || pathname.startsWith(`${href}/`);
   }
 
+  function isItemLoading(href: string) {
+    if (pendingHref === href) return true;
+    return isPageLoading && isActiveLink(href);
+  }
+
+  const profileLoading = isItemLoading('/profile');
+  const createTicketLoading = isItemLoading('/tickets/new');
+  const isWaitingForRoute = pendingHref !== null && !isPageLoading;
+
   function renderNavGroup(title: string | null, items: NavItem[]) {
     if (items.length === 0) return null;
     return (
@@ -151,25 +176,36 @@ export function AppShell({
           {items.map((item) => {
             const Icon = item.icon;
             const active = isActiveLink(item.href);
+            const loading = isItemLoading(item.href);
             return (
               <li key={item.href}>
                 <Link
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
+                  aria-busy={loading || undefined}
+                  onNavigate={() => {
+                    startNavigation(item.href);
+                    setMobileOpen(false);
+                  }}
                   className={cn(
                     'flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors border-l-2',
                     active
                       ? 'border-primary bg-accent text-accent-foreground font-semibold'
-                      : 'border-transparent text-muted-foreground hover:bg-secondary hover:text-foreground font-medium'
+                      : loading
+                        ? 'border-primary/60 bg-accent/60 text-accent-foreground font-medium'
+                        : 'border-transparent text-muted-foreground hover:bg-secondary hover:text-foreground font-medium'
                   )}
                 >
                   <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span className="truncate">{item.label}</span>
-                  {item.href === '/notifications' && unreadCount > 0 && (
-                    <Badge variant="destructive" className="ml-auto px-1.5 py-0 text-[10px]">
-                      {unreadCount > 99 ? '99+' : unreadCount}
-                    </Badge>
-                  )}
+                  <span className="ml-auto flex items-center gap-1.5 shrink-0">
+                    {item.href === '/notifications' && unreadCount > 0 && (
+                      <Badge variant="destructive" className="px-1.5 py-0 text-[10px]">
+                        {unreadCount > 99 ? '99+' : unreadCount}
+                      </Badge>
+                    )}
+                    <NavLinkLoadingIndicator isLoading={loading} className="ml-0" />
+                  </span>
                 </Link>
               </li>
             );
@@ -200,7 +236,15 @@ export function AppShell({
       <div className="border-t border-border p-3">
         <Link
           href="/profile"
-          className="flex items-center gap-2.5 rounded-lg p-2 transition-colors hover:bg-secondary"
+          aria-busy={profileLoading || undefined}
+          onNavigate={() => {
+            startNavigation('/profile');
+            setMobileOpen(false);
+          }}
+          className={cn(
+            'flex items-center gap-2.5 rounded-lg p-2 transition-colors hover:bg-secondary',
+            profileLoading && 'bg-accent/60'
+          )}
         >
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">
             {getInitials(profile.full_name)}
@@ -214,6 +258,7 @@ export function AppShell({
                 : ''}
             </p>
           </div>
+          <NavLinkLoadingIndicator isLoading={profileLoading} />
         </Link>
       </div>
     </div>
@@ -221,6 +266,8 @@ export function AppShell({
 
   return (
     <div className="min-h-dvh flex bg-background">
+      <TopNavigationProgressBar />
+
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-border bg-card z-30">
         {sidebarContent}
@@ -277,9 +324,17 @@ export function AppShell({
 
           <div className="flex items-center gap-1.5 sm:gap-2">
             <Button size="sm" asChild className="hidden sm:inline-flex">
-              <Link href="/tickets/new">
+              <Link
+                href="/tickets/new"
+                aria-busy={createTicketLoading || undefined}
+                onNavigate={() => startNavigation('/tickets/new')}
+              >
                 <PlusCircle className="h-4 w-4" aria-hidden="true" />
                 Buat Tiket
+                <NavLinkLoadingIndicator
+                  isLoading={createTicketLoading}
+                  className="ml-1 [--spinner-color:var(--primary-foreground)] [--track-color:color-mix(in_srgb,var(--primary-foreground)_30%,transparent)]"
+                />
               </Link>
             </Button>
 
@@ -317,9 +372,13 @@ export function AppShell({
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
-                  <Link href="/profile">
+                  <Link
+                    href="/profile"
+                    onNavigate={() => startNavigation('/profile')}
+                  >
                     <User className="h-4 w-4" aria-hidden="true" />
                     Profil & Ubah Password
+                    <NavLinkLoadingIndicator isLoading={profileLoading} />
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -337,7 +396,13 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main
+          aria-busy={isNavigating || undefined}
+          className={cn(
+            'flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto transition-opacity duration-150',
+            isWaitingForRoute && 'opacity-60 pointer-events-none'
+          )}
+        >
           {children}
         </main>
       </div>
